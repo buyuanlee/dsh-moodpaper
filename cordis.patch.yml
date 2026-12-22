@@ -1,0 +1,4 @@
+# Moodpaper: Host + Web client. Both halves load from this bundle.
+- insert:
+    - id: moodpaper
+      name: 'dsh-moodpaper'
