@@ -133,9 +133,13 @@ function accents(palette) {
  * Every value is { light, dark }. No value is accepted from the client without
  * passing through sanitizePalette first.
  */
-export function buildTheme(rawPalette, veil = 32) {
+export function buildTheme(rawPalette, options = 32) {
   const palette = sanitizePalette(rawPalette) || fallbackPalette()
-  const t = clamp(Number(veil) || 0, 0, 70) / 100
+  const opts = typeof options === 'object' && options !== null ? options : { veil: options }
+  const t = clamp(Number(opts.veil ?? 30) || 0, 0, 70) / 100
+  const fallbackAlpha = 0.62 + t * 0.24
+  const sAlpha = Number.isFinite(opts.sidebarOpacity) ? clamp(opts.sidebarOpacity, 15, 100) / 100 : fallbackAlpha
+  const cAlpha = Number.isFinite(opts.chatOpacity) ? clamp(opts.chatOpacity, 15, 100) / 100 : fallbackAlpha
   const tone = mix(palette.mean, palette.dominant, .22)
   const accent = accents(palette)
   const lightInk = readable(mix(INK, tone, .08), [249, 247, 242], 13)
@@ -143,52 +147,58 @@ export function buildTheme(rawPalette, veil = 32) {
   const darkInk = readable(mix([248, 246, 241], tone, .04), [23, 27, 36], 12)
   const darkInk2 = readable(mix(darkInk, [166, 178, 187], .42), [100, 102, 101], 4.6)
   const aL = accent.light.fill, aD = accent.dark.fill
+  const surfaceLift = clamp((cAlpha - 0.15) / 0.85, 0, 1)
 
   const L = {
-    bgBase: rgba(mix(tone, WHITE, .88), .60 + t * .24),
-    sidebar: rgba(mix(tone, WHITE, .77), .70 + t * .20),
-    layer1: rgba(mix(tone, WHITE, .91), .82 + t * .13),
-    layer2: rgba(mix(tone, WHITE, .95), .88 + t * .08),
-    layer3: rgba(mix(tone, WHITE, .975), .92 + t * .06),
-    module: rgba(mix(tone, WHITE, .865), .82 + t * .12),
-    input: rgba(mix(tone, WHITE, .975), .89 + t * .08),
-    bubble: rgba(mix(mix(tone, WHITE, .92), aL, .09), .83 + t * .11),
-    card: rgba(mix(tone, WHITE, .94), .85 + t * .11),
-    setting: rgba(mix(tone, WHITE, .96), .89 + t * .08),
-    code: rgba(mix(tone, WHITE, .89), .84 + t * .11),
-    ghost: rgba(aL, .12 + t * .07),
-    ghostHover: rgba(aL, .19 + t * .06),
-    hover: rgba(aL, .08 + t * .045),
+    bgBase: rgba(mix(tone, WHITE, .88), cAlpha),
+    sidebar: rgba(mix(tone, WHITE, .80), sAlpha),
+    clear: rgba(WHITE, 0),
+    layer1: rgba(mix(tone, WHITE, .91), clamp(.72 + surfaceLift * .24, .72, .96)),
+    layer2: rgba(mix(tone, WHITE, .95), clamp(.82 + surfaceLift * .15, .82, .97)),
+    layer3: rgba(mix(tone, WHITE, .975), clamp(.88 + surfaceLift * .10, .88, .98)),
+    module: rgba(mix(tone, WHITE, .865), clamp(.74 + surfaceLift * .21, .74, .95)),
+    input: rgba(mix(tone, WHITE, .975), clamp(.82 + surfaceLift * .15, .82, .97)),
+    bubble: rgba(mix(mix(tone, WHITE, .92), aL, .09), clamp(.74 + surfaceLift * .22, .74, .96)),
+    card: rgba(mix(tone, WHITE, .94), clamp(.78 + surfaceLift * .19, .78, .97)),
+    setting: rgba(mix(tone, WHITE, .96), clamp(.84 + surfaceLift * .14, .84, .98)),
+    code: rgba(mix(tone, WHITE, .89), clamp(.76 + surfaceLift * .20, .76, .96)),
+    ghost: rgba(aL, .12 + surfaceLift * .07),
+    ghostHover: rgba(aL, .19 + surfaceLift * .06),
+    hover: rgba(aL, .08 + surfaceLift * .045),
     border1: rgba(mix(tone, INK, .36), .14),
     border2: rgba(mix(tone, INK, .45), .22),
     ink: hex(lightInk), ink2: hex(lightInk2),
   }
   const D = {
-    bgBase: rgba(mix(tone, NIGHT, .86), .62 + t * .24),
-    sidebar: rgba(mix(tone, NIGHT, .86), .70 + t * .20),
-    layer1: rgba(mix(tone, NIGHT, .85), .82 + t * .13),
-    layer2: rgba(mix(tone, [24, 28, 37], .84), .88 + t * .08),
-    layer3: rgba(mix(tone, [31, 35, 44], .83), .92 + t * .06),
-    module: rgba(mix(tone, NIGHT, .85), .82 + t * .12),
-    input: rgba(mix(tone, [22, 26, 35], .86), .89 + t * .08),
-    bubble: rgba(mix(mix(tone, [25, 29, 38], .88), aD, .15), .83 + t * .11),
-    card: rgba(mix(tone, [23, 27, 36], .85), .85 + t * .11),
-    setting: rgba(mix(tone, [25, 29, 38], .87), .89 + t * .08),
-    code: rgba(mix(tone, NIGHT, .88), .84 + t * .11),
-    ghost: rgba(aD, .15 + t * .09),
-    ghostHover: rgba(aD, .22 + t * .08),
-    hover: rgba(aD, .09 + t * .06),
+    bgBase: rgba(mix(tone, NIGHT, .86), cAlpha),
+    sidebar: rgba(mix(tone, NIGHT, .86), sAlpha),
+    clear: rgba(NIGHT, 0),
+    layer1: rgba(mix(tone, NIGHT, .85), clamp(.72 + surfaceLift * .24, .72, .96)),
+    layer2: rgba(mix(tone, [24, 28, 37], .84), clamp(.82 + surfaceLift * .15, .82, .97)),
+    layer3: rgba(mix(tone, [31, 35, 44], .83), clamp(.88 + surfaceLift * .10, .88, .98)),
+    module: rgba(mix(tone, NIGHT, .85), clamp(.74 + surfaceLift * .21, .74, .95)),
+    input: rgba(mix(tone, [22, 26, 35], .86), clamp(.82 + surfaceLift * .15, .82, .97)),
+    bubble: rgba(mix(mix(tone, [25, 29, 38], .88), aD, .15), clamp(.74 + surfaceLift * .22, .74, .96)),
+    card: rgba(mix(tone, [23, 27, 36], .85), clamp(.78 + surfaceLift * .19, .78, .97)),
+    setting: rgba(mix(tone, [25, 29, 38], .87), clamp(.84 + surfaceLift * .14, .84, .98)),
+    code: rgba(mix(tone, NIGHT, .88), clamp(.76 + surfaceLift * .20, .76, .96)),
+    ghost: rgba(aD, .15 + surfaceLift * .09),
+    ghostHover: rgba(aD, .22 + surfaceLift * .08),
+    hover: rgba(aD, .09 + surfaceLift * .06),
     border1: rgba(mix(tone, WHITE, .72), .16),
     border2: rgba(mix(tone, WHITE, .82), .25),
     ink: hex(darkInk), ink2: hex(darkInk2),
   }
   // Only semantic tokens exposed by the installed DSH theme are overridden.
-  // Note the two `--dsw-specific-*` names: putting the `alias` prefix on those
-  // would silently do nothing.
+  // Override sidebar tint & wash tokens as well so macOS vibrancy layers match
+  // the configured sidebar opacity instead of halving it.
   const map = {
     '--dsw-alias-bg-base': ['bgBase', 'bgBase'], '--dsw-alias-bg-layer-1': ['layer1', 'layer1'],
     '--dsw-alias-bg-layer-2': ['layer2', 'layer2'], '--dsw-alias-bg-layer-3': ['layer3', 'layer3'],
     '--dsw-alias-bg-module-platform': ['module', 'module'], '--dsw-specific-sidebar-fill': ['sidebar', 'sidebar'],
+    '--dsw-specific-sidebar-tint': ['sidebar', 'sidebar'],
+    '--dsw-specific-sidebar-wash-top': ['clear', 'clear'],
+    '--dsw-specific-sidebar-wash-bottom': ['clear', 'clear'],
     '--dsw-specific-input-major': ['input', 'input'], '--dsw-specific-bubble': ['bubble', 'bubble'],
     '--dsw-alias-card-fill': ['card', 'card'], '--dsw-alias-settings-card-fill': ['setting', 'setting'],
     '--dsw-alias-markdown-code-block': ['code', 'code'], '--dsw-alias-button-ghost-active-fill': ['ghost', 'ghost'],

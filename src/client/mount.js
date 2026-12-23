@@ -15,7 +15,14 @@ function cssRules(css) {
 function normalizeLang(lang) { return String(lang || '').toLowerCase().startsWith('zh') ? 'zh' : 'en' }
 function errorKey(err) {
   const code = err?.code
-  return ({ NO_KEY: 'needKey', KEY_REJECTED: 'keyError', NO_STORE: 'badInput', BAD_ID: 'badInput', BAD_QUERY: 'badInput', BAD_SORT: 'badInput', BAD_PAGE: 'badInput', RATE_LIMIT: 'rateError', SEARCH_LIMIT: 'rateError', TIMEOUT: 'upstreamError', NETWORK: 'upstreamError', UPSTREAM: 'upstreamError' })[code] || 'previewError'
+  return ({
+    NO_KEY: 'needKey', KEY_REJECTED: 'keyError', NO_STORE: 'badInput', BAD_ID: 'badInput',
+    BAD_QUERY: 'badInput', BAD_SORT: 'badInput', BAD_PAGE: 'badInput', BAD_INPUT: 'badInput',
+    BAD_JSON: 'badInput', ORIGIN: 'requestError', METHOD: 'requestError', NOT_FOUND: 'requestError',
+    LARGE: 'badInput', TYPE: 'badInput', ERROR: 'saveError',
+    RATE_LIMIT: 'rateError', SEARCH_LIMIT: 'rateError',
+    TIMEOUT: 'upstreamError', NETWORK: 'upstreamError', UPSTREAM: 'upstreamError',
+  })[code] || 'saveError'
 }
 export function mount(ctx) {
   let disposed = false
@@ -27,7 +34,7 @@ export function mount(ctx) {
   const subs = new Set()
   const snap = () => ({ state: state.value, phase, toast: state.toast, lang: state.lang, env: state.env, results: state.results, query: state.query, searchState: state.searchState, searchError: state.searchError, hasMore: state.hasMore, keyDraft: state.keyDraft, keyError: state.keyError, pendingId: state.pendingId, confirmRemove: state.confirmRemove, sampling: state.sampling })
   const state = {
-    value: { enabled: true, source: 'daily', pin: null, veil: 30, blur: 0, revision: 0 },
+    value: { enabled: true, source: 'daily', pin: null, veil: 30, sidebarOpacity: 72, chatOpacity: 72, blur: 0, revision: 0 },
     env: null, lang: 'zh', toast: '', results: [], query: '', searchState: 'idle', searchError: '', hasMore: false, keyDraft: '', keyError: '', pendingId: null, confirmRemove: false, sampling: false,
   }
   const notify = () => { cachedSnap = snap(); if (!disposed) for (const fn of subs) fn() }
@@ -74,7 +81,7 @@ export function mount(ctx) {
     }
     const accentSource = prefs.source === 'pin' ? prefs.pin : sampled.get(active.id)
     const palette = sanitizePalette(accentSource?.palette) || fallbackPalette(active.tone)
-    const built = buildTheme(palette, prefs.veil)
+    const built = buildTheme(palette, { veil: prefs.veil, sidebarOpacity: prefs.sidebarOpacity, chatOpacity: prefs.chatOpacity })
     try {
       // DSH composes {light,dark} overrides and emits theme/change. The
       // disposer is idempotent; installing must not mutate the host theme file.
@@ -138,7 +145,10 @@ export function mount(ctx) {
   async function snapshotImage(img) {
     // Draw the already-CORS-loaded wallpaper down to an in-memory thumbnail.
     // No pixel buffer, image bytes or key ever goes to a server of ours.
-    if (img.decode) await img.decode()
+    if (img.decode) {
+      try { await img.decode() } catch { /* fall back to onload dimensions if decode rejects */ }
+    }
+    if (!img.naturalWidth || !img.naturalHeight) throw new Error('empty')
     const width = 96, height = Math.max(1, Math.round(width * img.naturalHeight / img.naturalWidth))
     let canvas, g
     if (typeof OffscreenCanvas !== 'undefined') {
@@ -155,24 +165,36 @@ export function mount(ctx) {
   function loadImage(url) {
     return new Promise((resolve, reject) => {
       const img = new Image()
+      let settled = false
+      const done = fn => arg => { if (settled) return; settled = true; clearTimeout(timer); fn(arg) }
+      const timer = setTimeout(() => { img.src = ''; done(reject)(new Error('timeout')) }, 12000)
       img.crossOrigin = 'anonymous'
       img.decoding = 'async'
       img.referrerPolicy = 'no-referrer'
-      img.onload = () => resolve(img)
-      img.onerror = () => reject(new Error('image'))
+      img.onload = () => done(resolve)(img)
+      img.onerror = () => done(reject)(new Error('image'))
       img.src = url
     })
+  }
+  async function samplePhoto(photo) {
+    // Sample from the 640px CORS thumbnail first (already cached in Gallery/Search),
+    // falling back to the full wallpaper URL if needed.
+    const urls = [photo.thumb, photo.url].filter((u, i, a) => typeof u === 'string' && a.indexOf(u) === i)
+    let lastErr
+    for (const url of urls) {
+      try { return await snapshotImage(await loadImage(url)) } catch (err) { lastErr = err }
+    }
+    throw lastErr || new Error('image')
   }
   async function ensureDailySample() {
     const prefs = state.value, active = activePhoto(prefs, state.env)
     if (!prefs.enabled || !active || prefs.source !== 'daily' || sampled.has(active.id)) return
-    const key = active.id + '|' + active.url
+    const key = active.id + '|' + (active.thumb || active.url)
     if (lastSample === key) return
     lastSample = key
     set({ sampling: true })
     try {
-      const img = await loadImage(active.url)
-      const palette = await snapshotImage(img)
+      const palette = await samplePhoto(active)
       sampled.set(active.id, { palette }); set({ sampling: false }); applyTheme()
     } catch { if (lastSample === key) lastSample = ''; set({ sampling: false }); notify() }
   }
@@ -190,15 +212,14 @@ export function mount(ctx) {
     if (cached) return
     set({ pendingId: photo.id })
     try {
-      const img = await loadImage(photo.url)
-      const palette = await snapshotImage(img)
+      const palette = await samplePhoto(photo)
       sampled.set(photo.id, { palette })
       await update({ source: 'pin' }, { photo: savedPhoto, palette })
     } catch { say('fallback') }
     finally { set({ pendingId: null }) }
   }
   async function useDaily() { if (await update({ enabled: true, source: 'daily' })) say('successDaily') }
-  async function resetAppearance() { if (await update({ enabled: false, source: 'daily', veil: 30, blur: 0 }, null)) say('successReset') }
+  async function resetAppearance() { if (await update({ enabled: false, source: 'daily', veil: 30, sidebarOpacity: 72, chatOpacity: 72, blur: 0 }, null)) say('successReset') }
   async function saveKey() {
     set({ keyError: '' })
     try { const data = await api('key', { key: state.keyDraft }); state.keyDraft = ''; state.env.key = data.key; say('saved'); notify() }

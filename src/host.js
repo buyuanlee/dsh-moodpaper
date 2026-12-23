@@ -24,10 +24,10 @@ function json(res, status, data) {
   res.writeHead(status, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff' })
   res.end(JSON.stringify(data))
 }
-function permittedOrigin(req) {
+function permittedOrigin(req, peer) {
   const { origin, host, 'sec-fetch-site': site } = req.headers
   if (!host || (site && site !== 'same-origin')) return false
-  if (origin === undefined) return req.method === 'GET' || site === 'same-origin'
+  if (origin === undefined) return req.method === 'GET' || site === 'same-origin' || peer != null
   return origin === `${req.socket?.encrypted ? 'https' : 'http'}://${host}`
 }
 async function readJson(req) {
@@ -156,9 +156,9 @@ export function apply(ctx) {
     const host = createHost(ctx)
     return ctx.webServer.register({
       kind: 'prefix', path: BASE, auth: 'required',
-      async handler(req, res) {
+      async handler(req, res, peer) {
         try {
-          if (!permittedOrigin(req)) fail('ORIGIN')
+          if (!permittedOrigin(req, peer)) fail('ORIGIN')
           const path = req.url?.split('?')[0]
           if (path === `${BASE}/api/state`) {
             if (req.method !== 'GET') fail('METHOD')

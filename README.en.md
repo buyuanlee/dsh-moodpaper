@@ -11,7 +11,7 @@ Moodpaper places a quiet Unsplash photograph behind the DSH workspace, then grow
 - **One frame a day.** A hand-picked collection of 28 horizontal landscape photographs rotates on a stable calendar. The same date always shows the same photograph, and Settings previews tomorrow's pick.
 - **Choose your own.** Browse the still collection, or search Unsplash with your own Access Key. The daily pick and the curated collection work without a key.
 - **Colours from the photograph.** The browser samples the current image locally and derives a complete light and dark palette: surfaces, text, buttons, links and semantic colours. Text contrast is constrained independently of the photograph.
-- **Readable, not washed out.** Tune the soft veil and background blur so the image is present without getting in the way of reading. Light and dark palettes are generated separately and follow DSH's current preference.
+- **Readable, not washed out.** Tune sidebar and conversation opacity separately alongside background blur so the image is present without getting in the way of reading. Light and dark palettes are generated separately and follow DSH's current preference.
 - **Always reversible.** Turning Moodpaper off removes every token override and background layer it added, returning DSH to its native appearance. It never rewrites your theme preference.
 
 ## Install

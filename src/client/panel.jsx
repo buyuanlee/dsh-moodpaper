@@ -23,7 +23,7 @@ const Icon = ({ name }) => {
 }
 const Art = ({ photo, root, compact = false, pending = false, onClick, label, active = false }) => h('button', {
   type: 'button', className: `mpPhoto${active ? ' is-active' : ''}`, onClick, disabled: pending, 'aria-label': label, 'aria-pressed': active,
-}, h('img', { src: photo.thumb, alt: '', loading: 'lazy', decoding: 'async', crossOrigin: 'anonymous', draggable: false, fetchPriority: compact ? 'low' : 'auto' }),
+}, h('img', { src: photo.thumb, alt: '', loading: 'lazy', decoding: 'async', crossOrigin: 'anonymous', referrerPolicy: 'no-referrer', draggable: false, fetchPriority: compact ? 'low' : 'auto' }),
 compact ? h('span', { className: 'mpPhotoCaption' }, h('span', null, root.lang === 'zh' ? photo.title.zh : photo.title.en)) : h('span', { className: 'mpPhotoMeta' }, h('span', null, root.lang === 'zh' ? photo.title.zh : photo.title.en), h('small', null, root.lang === 'zh' ? photo.mood?.zh || photo.credit.name : photo.mood?.en || photo.credit.name)),
 pending && h('span', { className: 'mpPhotoLoading' }, '···'))
 
@@ -36,19 +36,14 @@ export function Dock({ root, createPortal }) {
   const snapshot = useMoodpaper(root)
   const enabled = snapshot.state.enabled
   const photo = root.actions.activePhoto(snapshot.state, snapshot.env)
-  useEffect(() => {
-    if (!enabled || !photo) return
-    const pre = new Image(); pre.decoding = 'async'; pre.src = photo.url
-    return () => { pre.src = '' }
-  }, [enabled, photo?.id, snapshot.state.revision])
   if (typeof document === 'undefined' || !enabled || !photo) return null
-  // One persistent layer; <img> paints with browser's decode, no pointer trap.
-  // It is intentionally outside the accessibility and focus tree, and never a
-  // pseudo-element replacement on application controls.
+  // Portal inside #root (not body > :not(#root)) so macOS Electron does not
+  // mark the full-viewport wallpaper as -webkit-app-region: no-drag over titlebar drag strips.
   const layer = h('div', { className: 'mpDock', 'aria-hidden': 'true', 'data-moodpaper-dock': photo.id },
-    h('img', { className: 'mpWallpaper', src: photo.url, alt: '', decoding: 'async', fetchPriority: 'high', crossOrigin: 'anonymous', draggable: false }),
+    h('img', { className: 'mpWallpaper', src: photo.url, alt: '', decoding: 'async', fetchPriority: 'high', crossOrigin: 'anonymous', referrerPolicy: 'no-referrer', draggable: false }),
     h('div', { className: 'mpWash' }))
-  return createPortal(layer, document.body)
+  const target = document.getElementById('root') || document.body
+  return createPortal(layer, target)
 }
 
 export function Panel({ root }) {
@@ -94,7 +89,7 @@ export function Panel({ root }) {
           h('p', { className: 'mpHint' }, h(Icon, { name: 'sun' }), tab === 'daily' ? t('free') : tab === 'gallery' ? t('daily') : t('keyTitle'))),
         tab === 'daily' && h('div', { role: 'tabpanel', className: 'mpDailyWrap' },
           h('button', { type: 'button', className: 'mpDayCard', onClick: () => choosePhoto(today), disabled: busy, 'aria-pressed': active?.id === today.id && state.source === 'daily' },
-            h('span', { className: 'mpDayVisual' }, h('img', { src: today.url, alt: '', crossOrigin: 'anonymous', decoding: 'async', fetchPriority: 'high' }),
+            h('span', { className: 'mpDayVisual' }, h('img', { src: today.url, alt: '', crossOrigin: 'anonymous', referrerPolicy: 'no-referrer', decoding: 'async', fetchPriority: 'high' }),
               h('span', { className: 'mpDayBadge' }, h(Icon, { name: 'sun' }), t('today')),
               h('span', { className: 'mpDayMood' }, zh ? today.title.zh : today.title.en)),
             h('span', { className: 'mpDayBottom' }, h('span', null, h('b', null, zh ? today.mood.zh : today.mood.en), h('small', null, `${t('set')} · ${today.credit.name}`)), h('span', { className: 'mpRoundArrow' }, h(Icon, { name: 'arrow' })))),
@@ -119,11 +114,14 @@ export function Panel({ root }) {
             h('span', { className: 'mpSwatchDots' }, ['--dsw-alias-brand-primary', '--dsw-alias-button-primary-fill', '--dsw-alias-bg-base', '--dsw-alias-bg-layer-2'].map((k, i) => h('b', { key: k, className: `mpDot mpDot${i + 1}` })))),
           h('p', { className: 'mpSampled' }, h('i', { className: 'mpDotStatus' }), state.enabled && snapshot.sampling ? t('waiting') : state.enabled && (chosen || state.source === 'daily') ? t('sampled') : t('pinTip')),
           busy ? h('p', { className: 'mpPending' }, t('rendering')) : null,
-          state.enabled && active ? h('div', { className: 'mpCurrent' }, h('img', { src: active.thumb, alt: '', crossOrigin: 'anonymous' }), h('div', null, h('small', null, t('initialLabel')), h('strong', null, zh ? active.title.zh : active.title.en), h('a', { href: active.credit.url, target: '_blank', rel: 'noopener noreferrer' }, zh ? `摄影 · ${active.credit.name}` : `Photo · ${active.credit.name}`))) : null),
+          state.enabled && active ? h('div', { className: 'mpCurrent' }, h('img', { src: active.thumb, alt: '', crossOrigin: 'anonymous', referrerPolicy: 'no-referrer' }), h('div', null, h('small', null, t('initialLabel')), h('strong', null, zh ? active.title.zh : active.title.en), h('a', { href: active.credit.url, target: '_blank', rel: 'noopener noreferrer' }, zh ? `摄影 · ${active.credit.name}` : `Photo · ${active.credit.name}`))) : null),
         h('article', { className: 'mpCard mpSurfaceCard' },
           h('div', { className: 'mpCardHead' }, h('span', { className: 'mpCardIcon' }, h(Icon, { name: 'sun' })), h('h3', null, t('surface'))),
-          h('label', { className: 'mpRangeLabel' }, h('span', null, t('veil')), h('span', null, `${state.veil}%`)),
-          h('input', { type: 'range', className: 'mpRange', min: 0, max: 70, step: 1, value: state.veil, 'aria-label': t('veil'), onChange: e => root.actions.setAtmosphere({ veil: Number(e.target.value) }) }),
+          h('label', { className: 'mpRangeLabel' }, h('span', null, t('sidebarOpacity')), h('span', null, `${state.sidebarOpacity}%`)),
+          h('input', { type: 'range', className: 'mpRange', min: 15, max: 100, step: 1, value: state.sidebarOpacity, 'aria-label': t('sidebarOpacity'), onChange: e => root.actions.setAtmosphere({ sidebarOpacity: Number(e.target.value) }) }),
+          h('div', { className: 'mpScale' }, h('span', null, t('low')), h('span', null, t('high'))),
+          h('label', { className: 'mpRangeLabel mpBlurLabel' }, h('span', null, t('chatOpacity')), h('span', null, `${state.chatOpacity}%`)),
+          h('input', { type: 'range', className: 'mpRange', min: 15, max: 100, step: 1, value: state.chatOpacity, 'aria-label': t('chatOpacity'), onChange: e => root.actions.setAtmosphere({ chatOpacity: Number(e.target.value) }) }),
           h('div', { className: 'mpScale' }, h('span', null, t('low')), h('span', null, t('high'))),
           h('label', { className: 'mpRangeLabel mpBlurLabel' }, h('span', null, t('blur')), h('span', null, `${state.blur}px`)),
           h('input', { type: 'range', className: 'mpRange', min: 0, max: 10, step: 1, value: state.blur, 'aria-label': t('blur'), onChange: e => root.actions.setAtmosphere({ blur: Number(e.target.value) }) }),

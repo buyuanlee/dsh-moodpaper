@@ -1,12 +1,15 @@
 /* The shell owns its geometry; Moodpaper changes only atmosphere and surface tokens.
    Never target unowned controls by broad class names or hide application actions. */
 html[data-moodpaper="on"][data-mp-dark="1"] #dsh-boot-bg { background: transparent !important; }
-html[data-moodpaper="on"] body { background: var(--mp-tint) !important; }
-html[data-moodpaper="on"] #root { position: relative; z-index: 2; }
-/* The layout root is the outer atmosphere layer. Keep the inner panels and
-   cards translucent, but do not stack two 0.67 veils over the photograph. */
+html[data-moodpaper="on"]:not([data-platform="darwin"]) body { background: var(--mp-tint) !important; }
+html[data-moodpaper="on"] #root { position: relative; z-index: 2; isolation: isolate; }
+/* Each shell column paints its own surface once so sidebar and conversation
+   share identical opacity math across macOS desktop and web browsers. */
 html[data-moodpaper="on"] #root > [data-slot="root"] > div { background-color: transparent !important; }
-.mpDock { position: fixed; inset: 0; z-index: 0; overflow: hidden; pointer-events: none; isolation: isolate; background: var(--mp-tint); }
+html[data-moodpaper="on"] #root > [data-slot="root"] > div > div:has([data-slot="main"]) { background: transparent !important; }
+html[data-moodpaper="on"] [data-slot="sidebar"] > div { background: transparent !important; }
+.mpDock { position: fixed; inset: 0; z-index: -1; overflow: hidden; pointer-events: none; isolation: isolate; background: var(--mp-tint); -webkit-app-region: initial; app-region: initial; }
+html[data-moodpaper="on"] .mpDock, html[data-moodpaper="on"] .mpDock * { -webkit-app-region: initial !important; app-region: initial !important; pointer-events: none !important; }
 .mpWallpaper { width: 100%; height: 100%; object-fit: cover; object-position: center; display: block; filter: blur(var(--mp-blur,0px)); transform: scale(calc(1 + var(--mp-blur,0px) / 90)); opacity: .94; transition: opacity .28s ease, filter .18s ease; }
 html[data-mp-dark="1"] .mpWallpaper { opacity: .88; }
 .mpWash { position: absolute; inset: 0; background: var(--mp-wash); }

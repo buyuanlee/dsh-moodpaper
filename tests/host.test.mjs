@@ -33,14 +33,15 @@ function fixture(t, reply = () => { throw new Error('unexpected network call') }
     return reply(String(url), options)
   })
   apply(ctx)
-  const request = async (path, body, headers = {}, encrypted = false) => {
+  const request = async (path, body, headers = {}, encrypted = false, peer = undefined) => {
     const req = Readable.from(body === undefined ? [] : [Buffer.from(JSON.stringify(body))])
     req.url = `${route.path}/api/${path}`
     req.method = body === undefined ? 'GET' : 'POST'
     req.socket = { encrypted }
     req.headers = { host: 'localhost:8080', origin: 'http://localhost:8080', 'content-type': 'application/json', ...headers }
+    if (headers.origin === undefined && Object.hasOwn(headers, 'origin')) delete req.headers.origin
     const res = { writeHead(status, fields) { this.status = status; this.fields = fields }, end(text) { this.body = JSON.parse(text) } }
-    await route.handler(req, res)
+    await route.handler(req, res, peer)
     assert.equal(res.fields['cache-control'], 'no-store')
     return { status: res.status, ...res.body }
   }
@@ -197,4 +198,25 @@ test('changing the key invalidates earlier download locations without removing t
   assert.equal((await request('download', { id })).code, 'BAD_ID')
   assert.equal((await request('state')).preferences.pin.photo.id, id)
   assert.equal(calls.length, 1)
+})
+
+test('desktop forwarded POST with authenticated peer succeeds while unauthenticated or cross-site fails', async t => {
+  const { request, records } = fixture(t)
+  const p = presentPhoto(CURATED[1])
+  const peer = { principal: { kind: 'owner' } }
+  const ok = await request('prefs', choose(p), { origin: undefined }, false, peer)
+  assert.equal(ok.status, 200)
+  assert.equal(ok.preferences.pin.photo.id, p.id)
+  assert.equal((await request('prefs', choose(p), { origin: undefined }, false, undefined)).status, 403)
+  assert.equal((await request('prefs', choose(p), { origin: 'https://other.example' }, false, peer)).status, 403)
+  assert.equal((await request('prefs', choose(p), { origin: undefined, 'sec-fetch-site': 'cross-site' }, false, peer)).status, 403)
+  const updated = await request('prefs', { patch: { sidebarOpacity: 40, chatOpacity: 88 } }, { origin: undefined }, false, peer)
+  assert.equal(updated.preferences.sidebarOpacity, 40)
+  assert.equal(updated.preferences.chatOpacity, 88)
+  assert.equal((await request('prefs', { patch: { sidebarOpacity: 10 } })).status, 400)
+  assert.equal((await request('prefs', { patch: { chatOpacity: 110 } })).status, 400)
+  records.set(PROFILE_KEY, { kind: 'grant', payload: { enabled: true, source: 'daily', veil: 30, blur: 0, revision: 1 } })
+  const migrated = await request('state')
+  assert.equal(migrated.preferences.sidebarOpacity, 72)
+  assert.equal(migrated.preferences.chatOpacity, 72)
 })

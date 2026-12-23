@@ -91,6 +91,7 @@ test('theme overrides are complete light/dark pairs with readable text', () => {
   const required = [
     '--dsw-alias-bg-base', '--dsw-alias-bg-layer-1', '--dsw-alias-bg-layer-2',
     '--dsw-alias-bg-layer-3', '--dsw-alias-bg-module-platform', '--dsw-specific-sidebar-fill',
+    '--dsw-specific-sidebar-tint', '--dsw-specific-sidebar-wash-top', '--dsw-specific-sidebar-wash-bottom',
     '--dsw-specific-input-major', '--dsw-specific-bubble', '--dsw-alias-card-fill',
     '--dsw-alias-settings-card-fill', '--dsw-alias-label-primary', '--dsw-alias-label-secondary',
     '--dsw-alias-button-primary-fill', '--dsw-alias-button-primary-hover',
@@ -102,6 +103,14 @@ test('theme overrides are complete light/dark pairs with readable text', () => {
     assert.ok(color(built.tokens[name].light), `${name} light`)
     assert.ok(color(built.tokens[name].dark), `${name} dark`)
   }
+  const split = buildTheme(fallbackPalette([105, 125, 138]), { sidebarOpacity: 35, chatOpacity: 85 })
+  assert.equal(token(split, '--dsw-specific-sidebar-fill', 'light')[3], 0.35)
+  assert.equal(token(split, '--dsw-specific-sidebar-tint', 'dark')[3], 0.35)
+  assert.equal(token(split, '--dsw-alias-bg-base', 'light')[3], 0.85)
+  assert.equal(token(split, '--dsw-alias-bg-base', 'dark')[3], 0.85)
+  const matched = buildTheme(fallbackPalette([105, 125, 138]), { sidebarOpacity: 72, chatOpacity: 72 })
+  assert.equal(token(matched, '--dsw-specific-sidebar-fill', 'light')[3], token(matched, '--dsw-alias-bg-base', 'light')[3])
+  assert.equal(token(matched, '--dsw-specific-sidebar-tint', 'dark')[3], token(matched, '--dsw-alias-bg-base', 'dark')[3])
   // The semantic label pair must survive the wash over both extremes.
   const darkInk = token(built, '--dsw-alias-label-primary', 'light')
   const darkBg = onCanvas(token(built, '--dsw-alias-bg-base', 'light'), [0, 0, 0])

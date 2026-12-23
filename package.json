@@ -1,6 +1,6 @@
 {
   "name": "dsh-moodpaper",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Quiet Unsplash wallpapers for DeepSeek Harness, with a daily recommendation and colours that follow the photograph.",
   "type": "module",
   "license": "MIT",
